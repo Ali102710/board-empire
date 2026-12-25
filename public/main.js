@@ -7,26 +7,58 @@ const $ = (id) => document.getElementById(id);
 const SERVER = !!window.SERVER_MODE;
 let ws = null;
 
+function setConn(ok) {
+  const c = $('connState');
+  if (!c) return;
+  c.innerHTML = ok ? '' : '<span style="color:#ff5d5d">Reconnecting…</span>';
+}
+
+let reconnecting = false;
+function scheduleReconnect() {
+  if (!SERVER || reconnecting) return;
+  const code = roomCode || (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+  if (!code) return;
+  let token = null;
+  try { token = sessionStorage.getItem('be-token-' + code); } catch (e) { }
+  if (!token) return;
+  reconnecting = true;
+  let tries = 0;
+  const attempt = async () => {
+    tries++;
+    try {
+      await connectWS({ t: 'hello', room: code, name: myName || 'Player', token });
+      reconnecting = false;
+    } catch (e) {
+      if (tries < 40) setTimeout(attempt, 3000);
+      else reconnecting = false;
+    }
+  };
+  setTimeout(attempt, 1500);
+}
+
 function connectWS(opts) {
   return new Promise((resolve, reject) => {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(proto + '//' + location.host + '/ws');
-    // The free instance sleeps when idle and can take a minute to wake, so give it
-    // well over that before calling the join a failure.
-    const t = setTimeout(() => reject(new Error('The game server is waking up. Give it a moment and try again.')), 75000);
+    const t = setTimeout(() => reject(new Error('Could not reach the game server.')), 15000);
     ws.onopen = () => ws.send(JSON.stringify(opts));
-    ws.onerror = () => { clearTimeout(t); reject(new Error('Could not reach the game server. Try again in a moment.')); };
-    ws.onclose = () => { const c = $('connState'); if (c) c.innerHTML = '<span style="color:#ff5d5d">Disconnected</span>'; };
+    ws.onerror = () => { clearTimeout(t); reject(new Error('Could not reach the game server.')); };
+    ws.onclose = () => {
+      setConn(false);
+      scheduleReconnect();
+    };
     ws.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (msg.type === 'welcome') {
         clearTimeout(t);
+        setConn(true);
         myId = msg.playerId;
         roomCode = msg.room;
         try { sessionStorage.setItem('be-token-' + msg.room, msg.token); } catch (e) { }
         resolve(msg);
       } else if (msg.type === 'state') {
+        setConn(true);
         state = msg.state;
         renderAll();
       } else if (msg.type === 'error') {

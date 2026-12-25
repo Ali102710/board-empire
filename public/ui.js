@@ -163,7 +163,9 @@ export function tilePos(i) {
   if (i <= 10) return { col: 11 - i, row: 11 };
   if (i <= 20) return { col: 1, row: 11 - (i - 10) };
   if (i <= 30) return { col: 1 + (i - 20), row: 1 };
-  return { col: 11, row: 11 - (i - 30) };
+  // Right column runs down from the top-right corner towards GO: 31 sits just
+  // below Go To Jail and 39 just above GO.
+  return { col: 11, row: i - 29 };
 }
 
 function sideOf(i) {
