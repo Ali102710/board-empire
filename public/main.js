@@ -11,9 +11,11 @@ function connectWS(opts) {
   return new Promise((resolve, reject) => {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(proto + '//' + location.host + '/ws');
-    const t = setTimeout(() => reject(new Error('Could not reach the game server.')), 15000);
+    // The free instance sleeps when idle and can take a minute to wake, so give it
+    // well over that before calling the join a failure.
+    const t = setTimeout(() => reject(new Error('The game server is waking up. Give it a moment and try again.')), 75000);
     ws.onopen = () => ws.send(JSON.stringify(opts));
-    ws.onerror = () => { clearTimeout(t); reject(new Error('Could not reach the game server.')); };
+    ws.onerror = () => { clearTimeout(t); reject(new Error('Could not reach the game server. Try again in a moment.')); };
     ws.onclose = () => { const c = $('connState'); if (c) c.innerHTML = '<span style="color:#ff5d5d">Disconnected</span>'; };
     ws.onmessage = (ev) => {
       let msg;
