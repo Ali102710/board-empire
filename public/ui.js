@@ -103,6 +103,7 @@ let built = false;
 let tokenEls = {};
 let prevPos = {};
 let animGen = {};
+let animating = {};
 let lastDice = [0,0];
 let lastLogN = -1;
 let prevCash = {};
@@ -261,15 +262,28 @@ export function placeTokens(state) {
       el.style.top = top + '%';
     };
     el.classList.toggle('dead', !p.alive);
+    // A re-render while the token is mid-hop (a chat message, a timer tick, any
+    // state push) must not yank it to the end of the path and then back. Let the
+    // running hop finish; it re-syncs to the newest position when it lands.
+    if (animating[p.id]) return;
     const from = prevPos[p.id];
     if (from !== p.pos) {
       const steps = (p.pos - from + 40) % 40;
       if (steps > 0 && steps <= 12) {
         animGen[p.id] = (animGen[p.id] || 0) + 1;
         const gen = animGen[p.id];
+        const end = (from + steps) % 40;
         let s = 0;
+        animating[p.id] = true;
+        const done = () => {
+          if (animGen[p.id] !== gen) { animating[p.id] = false; return; }
+          animating[p.id] = false;
+          prevPos[p.id] = end;
+          el.classList.remove('hop');
+          if (p.pos !== end) placeTokens(state);
+        };
         const step = () => {
-          if (animGen[p.id] !== gen) return;
+          if (animGen[p.id] !== gen) { animating[p.id] = false; return; }
           s++;
           set((from + s) % 40);
           el.classList.remove('hop');
@@ -277,12 +291,12 @@ export function placeTokens(state) {
           el.classList.add('hop');
           sfx.hop();
           if (s < steps) setTimeout(step, 168);
-          else setTimeout(() => { if (animGen[p.id] === gen) el.classList.remove('hop'); }, 200);
+          else setTimeout(done, 180);
         };
         setTimeout(step, 30);
-      } else {
-        set(p.pos);
+        return;
       }
+      set(p.pos);
     } else {
       set(p.pos);
     }
@@ -665,7 +679,7 @@ export function openBuildings(state, myId, doBuild, doSell, doMortgage, doUnmort
 
 export function resetUi() {
   Object.values(tokenEls).forEach(e => e.remove());
-  tokenEls = {}; prevPos = {}; lastLogN = -1; lastDice = [0, 0];
+  tokenEls = {}; prevPos = {}; lastLogN = -1; lastDice = [0, 0]; animGen = {}; animating = {};
 }
 
 export function applyMap(state) {
@@ -680,7 +694,7 @@ export function applyMap(state) {
   if (first) return;
   const board = $('board');
   if (board) Array.from(board.querySelectorAll('.tile, .rimflag')).forEach((el) => el.remove());
-  labelEls.length = 0; rimEls.length = 0; tokenEls = {}; prevPos = {}; prevCash = {}; animGen = {};
+  labelEls.length = 0; rimEls.length = 0; tokenEls = {}; prevPos = {}; prevCash = {}; animGen = {}; animating = {};
   built = false;
   buildBoard();
 }

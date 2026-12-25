@@ -136,7 +136,7 @@ main{flex:1;display:flex;gap:14px;padding:10px;min-height:0;overflow:hidden}
 
 /* ---------- tokens ---------- */
 .token{
-  position:absolute;width:calc(100%/11 * .34);height:calc(100%/11 * .34);border-radius:50%;
+  position:absolute;z-index:9;width:calc(100%/11 * .34);height:calc(100%/11 * .34);border-radius:50%;
   display:flex;align-items:center;justify-content:center;font-weight:800;color:#0a1020;
   font-size:calc(100%/11 * .18);border:2px solid rgba(255,255,255,.85);
   box-shadow:0 4px 10px rgba(0,0,0,.55),0 0 14px currentColor;
